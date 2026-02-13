@@ -1,0 +1,169 @@
+{
+  "meta": {
+    "project": "site-scraper",
+    "date": "2025-11-19",
+    "prepared_by": "Software Development Manager"
+  },
+  "product_overview": "site-scraper is a comprehensive website crawling and documentation tool designed to capture high-accuracy screenshots, extract extensive content, and detect frontend technologies of websites. It facilitates detailed website documentation to support rebuilding or modernization projects via both a user-friendly web interface and a CLI.",
+  "core_goals": [
+    "Provide full website crawling with automatic internal page discovery.",
+    "Capture high-resolution and configurable screenshots of pages.",
+    "Extract detailed content including text, headings, links, images, meta information, and page structure.",
+    "Detect a wide range of frontend technologies, frameworks, libraries, CMS platforms, analytics, and build tools with high accuracy.",
+    "Offer an intuitive web-based UI to create, manage, and monitor scraping projects with real-time progress updates.",
+    "Generate organized output including JSON reports, human-readable summaries, and structured screenshots.",
+    "Support flexible configuration of crawling options like delays, viewport size, page limits, and output directories.",
+    "Ensure persistent project management and error-resilient scraping workflows."
+  ],
+  "key_features": [
+    "Full website crawling starting from a base URL with automatic discovery of internal links.",
+    "High-accuracy screenshots captured at configurable viewport sizes, defaulting to 1920x1080 resolution with options for full-page or viewport-only captures.",
+    "Comprehensive content extraction including all text content, headings (H1-H6), links (internal and external), images with metadata (alt text, dimensions), structural elements (header, nav, main, footer), and meta tags.",
+    "Technology detection covering major JavaScript frameworks (React, Vue, Angular, Next.js, etc.), libraries (jQuery, Lodash), UI frameworks (Bootstrap, Tailwind CSS), analytics tools (Google Analytics, Hotjar), CMS platforms (WordPress, Drupal, Shopify), build tools (Webpack, Vite), state management (Redux), and icons (Font Awesome).",
+    "Web-based user interface for project creation, configuration, running, real-time progress monitoring via Server-Sent Events, and detailed results browsing.",
+    "Project-based organization with persistent JSON storage, enabling management of multiple scraping projects.",
+    "JSON and human-readable text report generation detailing crawl statistics, page data, detected technologies, and overall site structure.",
+    "Error handling with clear status tracking (idle, running, completed, failed) and progress updates for robustness.",
+    "Command line interface supporting direct crawling with extensive configurable options such as max pages, delays, output directories, and viewport parameters."
+  ],
+  "user_flow_summary": [
+    "User launches the web UI or CLI to initiate the scraper.",
+    "Through the web UI, the user creates a new scraping project specifying target URLs and configuration options.",
+    "User starts the scraping job; the system performs a full crawl, navigating pages via Playwright, extracting content, taking screenshots, and detecting technologies.",
+    "The scraper sends real-time progress updates through SSE to the web UI for user monitoring.",
+    "Upon completion, the project stores all scraped data, screenshots, and generated reports in a structured directory.",
+    "Users can view detailed reports and summaries within the web UI or access JSON/text outputs from CLI runs.",
+    "Users can manage multiple projects: create, update, delete, and run new scraping jobs as needed.",
+    "Error conditions result in status updates visible to the user for troubleshooting."
+  ],
+  "validation_criteria": [
+    "Successful crawl of a given base URL with discovery of all internal pages up to the configured limit.",
+    "Screenshots captured for each crawled page matching the configured viewport or full-page settings, stored correctly.",
+    "Extracted content matches visible page content including headings, links, images with metadata, and page structure.",
+    "Detected technologies accurately reflect the frontend stack components present on the tested websites.",
+    "Web UI loads, allows project management, starts crawls, and displays real-time progress updates via SSE.",
+    "All created projects persist across application restarts and are accurately loaded from storage.",
+    "Generated JSON reports and human-readable summaries contain expected data and conform to documented schemas.",
+    "CLI options function correctly allowing independent crawling with consistent outputs.",
+    "Error handling mechanisms properly log issues and update project status without crashes or data loss."
+  ],
+  "code_summary": {
+    "project_name": "site-scraper",
+    "description": "A comprehensive website crawling and documentation tool that captures screenshots, extracts content, and identifies technology stacks",
+    "tech_stack": {
+      "language": "TypeScript",
+      "runtime": "Node.js >=18.0.0",
+      "frontend": "Vanilla JavaScript (no framework)",
+      "backend": "Node.js with native http module",
+      "testing": "Vitest",
+      "browser_automation": "Playwright",
+      "build_tool": "TypeScript Compiler (tsc)"
+    },
+    "dependencies": {
+      "production": [
+        "playwright ^1.56.1"
+      ],
+      "development": [
+        "@types/node ^24.10.1",
+        "ts-node ^10.9.2",
+        "typescript ^5.9.3",
+        "vitest ^4.0.13"
+      ]
+    },
+    "architecture": {
+      "type": "Full-stack application with CLI and Web UI",
+      "components": [
+        {
+          "name": "CLI Interface",
+          "file": "src/cli.ts",
+          "description": "Command-line interface for running scrapes directly"
+        },
+        {
+          "name": "Web Server",
+          "file": "src/server.ts",
+          "description": "HTTP server on port 3000 serving REST API and static UI files"
+        },
+        {
+          "name": "Crawler",
+          "file": "src/crawler.ts",
+          "description": "Main crawling logic using Playwright to navigate and extract data"
+        },
+        {
+          "name": "Extractor",
+          "file": "src/extractor.ts",
+          "description": "Extracts links, images, headings, structure, text, and metadata from pages"
+        },
+        {
+          "name": "Technology Detector",
+          "file": "src/tech-detector.ts",
+          "description": "Detects JavaScript frameworks, libraries, CMS, analytics tools, etc."
+        },
+        {
+          "name": "Project Manager",
+          "file": "src/project-manager.ts",
+          "description": "Manages scraping projects with persistence, progress tracking, and SSE updates"
+        },
+        {
+          "name": "Web UI",
+          "file": "src/ui/app.js",
+          "description": "Vanilla JavaScript frontend for creating and managing projects"
+        }
+      ]
+    },
+    "features": [
+      "Full website crawling with automatic page discovery",
+      "High-accuracy screenshots (1920x1080 default, full-page or viewport)",
+      "Content extraction (text, headings, links, images, structure, metadata)",
+      "Technology detection (React, Vue, Angular, Next.js, jQuery, WordPress, etc.)",
+      "Web-based UI for project management",
+      "Real-time progress updates via Server-Sent Events (SSE)",
+      "Project-based organization with persistent storage",
+      "JSON reports and human-readable summaries",
+      "Configurable delays, viewport sizes, and page limits"
+    ],
+    "api_endpoints": {
+      "GET /api/projects": "Get all projects",
+      "POST /api/projects": "Create a new project",
+      "GET /api/projects/:id": "Get a specific project",
+      "PUT /api/projects/:id": "Update a project",
+      "DELETE /api/projects/:id": "Delete a project",
+      "POST /api/projects/:id/run": "Run a scraping project",
+      "GET /api/events": "SSE endpoint for real-time progress updates"
+    },
+    "data_structures": {
+      "ScraperConfig": "Configuration for direct crawling",
+      "Project": "Project configuration with status, progress, and last report",
+      "PageData": "Extracted data from a single page",
+      "SiteReport": "Complete report with all pages, technologies, and site structure",
+      "TechnologyInfo": "Detected technology with name, version, category, and confidence"
+    },
+    "file_structure": {
+      "src/": "Source TypeScript files",
+      "src/ui/": "Frontend files (HTML, CSS, JS)",
+      "tests/": "Vitest test files",
+      "dist/": "Compiled JavaScript output",
+      "scraped-data/": "Output directory for project data",
+      "screenshots/": "Screenshot output (CLI mode)",
+      "output/": "Report output (CLI mode)"
+    },
+    "key_functionality": {
+      "crawling": "Uses Playwright to navigate pages, wait for network idle, extract data, and discover links",
+      "url_normalization": "Normalizes URLs for comparison (removes trailing slashes, handles query params)",
+      "internal_link_detection": "Identifies internal vs external links based on hostname",
+      "technology_detection": "Multiple detection methods: global variables, script sources, DOM elements, meta tags",
+      "progress_tracking": "Real-time progress updates via SSE for running projects",
+      "project_persistence": "Projects stored in JSON file, automatically loaded on startup",
+      "error_handling": "Graceful error handling with status tracking (idle, running, completed, failed)"
+    },
+    "testing_setup": {
+      "framework": "Vitest",
+      "config_file": "vitest.config.ts",
+      "test_directory": "tests/",
+      "existing_tests": [
+        "extractor.test.ts",
+        "project.test.ts",
+        "types.test.ts"
+      ]
+    }
+  }
+}

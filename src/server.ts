@@ -1,16 +1,17 @@
-import * as http from 'http';
 import * as fs from 'fs';
+import * as http from 'http';
 import * as path from 'path';
 import * as url from 'url';
 import {
   createProject,
+  deleteProject,
   getAllProjects,
   getProject,
-  updateProject,
-  deleteProject,
-  runProject,
-  setProgressCallback,
   loadProjects,
+  runProject,
+  setLogCallback,
+  setProgressCallback,
+  updateProject,
 } from './project-manager';
 import type { ProjectConfig } from './types';
 
@@ -22,11 +23,46 @@ const wsConnections: Set<http.ServerResponse> = new Set();
 /**
  * Broadcast progress to all connected SSE clients
  */
-function broadcastProgress(projectId: string, progress: number, status: string): void {
-  const message = JSON.stringify({ projectId, progress, status });
+function broadcastProgress(
+  projectId: string,
+  progress: number,
+  status: string,
+  details?: unknown,
+): void {
+  const message = JSON.stringify({
+    type: 'progress',
+    projectId,
+    progress,
+    status,
+    details,
+  });
   for (const res of wsConnections) {
     try {
       res.write(`data: ${message}\n\n`);
+    } catch {
+      wsConnections.delete(res);
+    }
+  }
+}
+
+/**
+ * Broadcast log message to all connected SSE clients
+ */
+function broadcastLog(
+  projectId: string,
+  level: 'info' | 'success' | 'warning' | 'error',
+  message: string,
+): void {
+  const logMessage = JSON.stringify({
+    type: 'log',
+    projectId,
+    level,
+    message,
+    timestamp: new Date().toISOString(),
+  });
+  for (const res of wsConnections) {
+    try {
+      res.write(`data: ${logMessage}\n\n`);
     } catch {
       wsConnections.delete(res);
     }
@@ -39,7 +75,7 @@ function broadcastProgress(projectId: string, progress: number, status: string):
 async function parseBody(req: http.IncomingMessage): Promise<unknown> {
   return new Promise((resolve, reject) => {
     let body = '';
-    req.on('data', chunk => {
+    req.on('data', (chunk) => {
       body += chunk.toString();
     });
     req.on('end', () => {
@@ -56,7 +92,11 @@ async function parseBody(req: http.IncomingMessage): Promise<unknown> {
 /**
  * Send JSON response
  */
-function sendJson(res: http.ServerResponse, data: unknown, statusCode = 200): void {
+function sendJson(
+  res: http.ServerResponse,
+  data: unknown,
+  statusCode = 200,
+): void {
   res.writeHead(statusCode, {
     'Content-Type': 'application/json',
     'Access-Control-Allow-Origin': '*',
@@ -67,7 +107,11 @@ function sendJson(res: http.ServerResponse, data: unknown, statusCode = 200): vo
 /**
  * Send error response
  */
-function sendError(res: http.ServerResponse, message: string, statusCode = 400): void {
+function sendError(
+  res: http.ServerResponse,
+  message: string,
+  statusCode = 400,
+): void {
   sendJson(res, { error: message }, statusCode);
 }
 
@@ -128,7 +172,7 @@ function serveStatic(res: http.ServerResponse, filepath: string): void {
 async function handleApi(
   req: http.IncomingMessage,
   res: http.ServerResponse,
-  pathname: string
+  pathname: string,
 ): Promise<void> {
   const method = req.method || 'GET';
 
@@ -148,7 +192,7 @@ async function handleApi(
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
-      'Connection': 'keep-alive',
+      Connection: 'keep-alive',
       'Access-Control-Allow-Origin': '*',
     });
     res.write('data: {"type":"connected"}\n\n');
@@ -169,7 +213,7 @@ async function handleApi(
 
     if (method === 'POST') {
       try {
-        const body = await parseBody(req) as Partial<ProjectConfig>;
+        const body = (await parseBody(req)) as Partial<ProjectConfig>;
         if (!body.name || !body.urls || body.urls.length === 0) {
           sendError(res, 'Name and at least one URL are required');
           return;
@@ -183,6 +227,14 @@ async function handleApi(
           viewportWidth: body.viewportWidth,
           viewportHeight: body.viewportHeight,
           schedule: body.schedule,
+          disableAnimations: body.disableAnimations,
+          downloadAssets: body.downloadAssets,
+          downloadImages: body.downloadImages,
+          downloadCSS: body.downloadCSS,
+          downloadJS: body.downloadJS,
+          assetTimeout: body.assetTimeout,
+          maxAssetSize: body.maxAssetSize,
+          verbose: body.verbose,
         });
         sendJson(res, project, 201);
       } catch (e) {
@@ -209,7 +261,7 @@ async function handleApi(
 
     if (method === 'PUT') {
       try {
-        const body = await parseBody(req) as Partial<ProjectConfig>;
+        const body = (await parseBody(req)) as Partial<ProjectConfig>;
         const project = updateProject(projectId, body);
         if (!project) {
           sendError(res, 'Project not found', 404);
@@ -265,6 +317,9 @@ export function startServer(port = DEFAULT_PORT): http.Server {
   // Set up progress callback for SSE
   setProgressCallback(broadcastProgress);
 
+  // Set up log callback for SSE
+  setLogCallback(broadcastLog);
+
   const server = http.createServer(async (req, res) => {
     const parsedUrl = url.parse(req.url || '/', true);
     const pathname = parsedUrl.pathname || '/';
@@ -300,4 +355,4 @@ export function startServer(port = DEFAULT_PORT): http.Server {
 }
 
 // Export for programmatic use
-export { broadcastProgress };
+export { broadcastLog, broadcastProgress };

@@ -1,4 +1,4 @@
-export { disablePageAnimations } from './animations';
+export { disablePageAnimations, ensureContentVisible } from './animations';
 export {
   downloadAsset,
   downloadAssets,

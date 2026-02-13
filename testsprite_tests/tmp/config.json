@@ -1,0 +1,16 @@
+{
+  "status": "commited",
+  "type": "frontend",
+  "scope": "codebase",
+  "localEndpoint": "http://localhost:3000",
+  "executionArgs": {
+    "projectName": "site-scraper",
+    "projectPath": "/Users/macphersondesigns/Sites/site-scraper",
+    "testIds": [],
+    "additionalInstruction": "Please create comprehensive tests covering:\n1. API endpoints (GET, POST, PUT, DELETE for projects)\n2. Project creation and management\n3. Web UI functionality (creating projects, viewing details, running projects)\n4. Error handling and edge cases\n5. Data validation\n6. Real-time progress updates via SSE",
+    "envs": {
+      "API_KEY": "sk-user-MfUWD4z4Ia8nnLFUMmFDNziZD06HbnEeSLlD4Nqo11Z9G8tM4k2GRiQHo381HabqXo8b80fcUgtKX8ckITBpVc2Jlpe4NgOGb9pPvYandeb3Vp_VdmV8Qm4PXMaQniGrAp4"
+    }
+  },
+  "proxy": "http://23b98681-bf0e-4916-bef4-ce7a815950d4:prUTeJKMQ34CM89rp6xEMs171qsyseMM@tun.testsprite.com:8080"
+}

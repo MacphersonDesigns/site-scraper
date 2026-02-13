@@ -193,6 +193,8 @@ export interface ProjectConfig {
   assetTimeout?: number;
   /** Maximum asset size in bytes (default: 10MB) */
   maxAssetSize?: number;
+  /** Show verbose logging output */
+  verbose?: boolean;
   /** Date when project was created */
   createdAt: string;
   /** Date when project was last updated */
@@ -271,6 +273,9 @@ export interface CloneResult {
   duration: number;
   /** Any errors encountered during cloning */
   errors: string[];
+}
+
+/**
  * Result of an asset download attempt
  */
 export interface AssetDownloadResult {

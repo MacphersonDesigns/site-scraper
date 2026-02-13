@@ -20,6 +20,7 @@ export {
   runProject,
   loadProjects,
   setProgressCallback,
+  setLogCallback,
 } from './project-manager';
 export { startServer } from './server';
 

@@ -3,7 +3,8 @@ import * as path from 'path';
 import { chromium, type Browser, type Page } from 'playwright';
 import type { Project, ProjectConfig, SiteReport, PageData, TechnologyInfo, ProgressDetails } from './types';
 import { extractPageData } from './extractor';
-import { disablePageAnimations, downloadAssets, formatBytes } from './utils';
+import { disablePageAnimations, ensureContentVisible, downloadAssets, formatBytes } from './utils';
+import { setLogCallback as setLoggerCallback, logInfo, logSuccess, logWarning, logError, logCrawling, logScreenshot, logTechnologies, logPageComplete } from './utils/logger';
 
 const SCRAPED_DATA_DIR = './scraped-data';
 const PROJECTS_FILE = './scraped-data/projects.json';
@@ -19,15 +20,32 @@ let projectsStore: Map<string, Project> = new Map();
 export type ProgressCallback = (projectId: string, progress: number, status: string, details?: ProgressDetails) => void;
 
 /**
+ * Callback type for log messages
+ */
+export type LogCallback = (projectId: string, level: 'info' | 'success' | 'warning' | 'error', message: string) => void;
+
+/**
  * Progress callback (set by server for WebSocket updates)
  */
 let progressCallback: ProgressCallback | null = null;
+
+/**
+ * Log callback (set by server for log streaming)
+ */
+let logCallback: LogCallback | null = null;
 
 /**
  * Set the progress callback for real-time updates
  */
 export function setProgressCallback(callback: ProgressCallback | null): void {
   progressCallback = callback;
+}
+
+/**
+ * Set the log callback for real-time log streaming
+ */
+export function setLogCallback(callback: LogCallback | null): void {
+  logCallback = callback;
 }
 
 /**
@@ -129,6 +147,7 @@ export function createProject(config: Omit<ProjectConfig, 'id' | 'createdAt' | '
     downloadJS: config.downloadJS ?? false,
     assetTimeout: config.assetTimeout ?? 5000,
     maxAssetSize: config.maxAssetSize ?? 10 * 1024 * 1024,
+    verbose: config.verbose ?? false,
     createdAt: now,
     updatedAt: now,
     status: 'idle',
@@ -224,7 +243,22 @@ export async function runProject(id: string): Promise<SiteReport | undefined> {
 
   let browser: Browser | null = null;
 
+  // Set up log callback if verbose is enabled
+  if (project.verbose && logCallback) {
+    setLoggerCallback((level, message) => {
+      logCallback!(id, level, message);
+    });
+  } else {
+    setLoggerCallback(null);
+  }
+
   try {
+    if (project.verbose) {
+      logInfo(`Starting project: ${project.name}`, true);
+      logInfo(`URLs to scrape: ${project.urls.join(', ')}`, true);
+      logInfo(`Max pages: ${project.maxPages || 50}`, true);
+    }
+
     browser = await chromium.launch({ headless: true });
     const context = await browser.newContext({
       viewport: {
@@ -254,6 +288,11 @@ export async function runProject(id: string): Promise<SiteReport | undefined> {
 
         try {
           const startTime = Date.now();
+
+          if (project.verbose) {
+            logCrawling(url, pageCount + 1, maxPages || 0, true);
+          }
+
           const response = await page.goto(url, {
             waitUntil: 'networkidle',
             timeout: 30000,
@@ -261,10 +300,21 @@ export async function runProject(id: string): Promise<SiteReport | undefined> {
           const statusCode = response?.status() || 200;
           await page.waitForTimeout(500);
 
-          // Disable animations before taking screenshot
+          // Disable animations and ensure all content is visible before taking screenshot
           if (project.disableAnimations !== false) {
+            if (project.verbose) {
+              logInfo('Disabling animations and ensuring content visibility', true);
+            }
             await disablePageAnimations(page);
-            await page.waitForTimeout(100);
+
+            // Ensure all content is visible (scroll, wait for images, etc.)
+            if (project.verbose) {
+              logInfo('Waiting for all content to load and become visible', true);
+            }
+            await ensureContentVisible(page);
+          } else {
+            // Even if animations aren't disabled, still ensure content is visible
+            await ensureContentVisible(page);
           }
 
           const loadTime = Date.now() - startTime;
@@ -283,6 +333,10 @@ export async function runProject(id: string): Promise<SiteReport | undefined> {
             fullPage: project.fullPageScreenshots ?? true,
             type: 'png',
           });
+
+          if (project.verbose) {
+            logScreenshot(true);
+          }
 
           // Update progress with detailed status
           if (progressCallback) {
@@ -304,6 +358,15 @@ export async function runProject(id: string): Promise<SiteReport | undefined> {
             statusCode,
             loadTime
           );
+
+          if (project.verbose && pageData.technologies.length > 0) {
+            logTechnologies(pageData.technologies.map(t => t.name), true);
+          }
+
+          if (project.verbose) {
+            const duration = (Date.now() - startTime) / 1000;
+            logPageComplete(duration, true);
+          }
 
           // Download assets if enabled
           if (project.downloadAssets && project.downloadImages !== false) {
@@ -368,6 +431,10 @@ export async function runProject(id: string): Promise<SiteReport | undefined> {
     await browser.close();
     browser = null;
 
+    if (project.verbose) {
+      logSuccess(`Project completed: ${allPages.length} pages scraped`, true);
+    }
+
     // Create final report
     const endTime = new Date();
     const report: SiteReport = {
@@ -401,11 +468,16 @@ export async function runProject(id: string): Promise<SiteReport | undefined> {
       progressCallback(id, 100, 'Completed');
     }
 
+    // Reset log callback
+    setLoggerCallback(null);
+
     return report;
   } catch (error) {
-    console.error('Project run failed:', error);
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    logError(`Project run failed: ${errorMessage}`);
+
     project.status = 'failed';
-    project.error = error instanceof Error ? error.message : 'Unknown error';
+    project.error = errorMessage;
     projectsStore.set(id, project);
     saveProjects();
 
@@ -416,6 +488,9 @@ export async function runProject(id: string): Promise<SiteReport | undefined> {
     if (browser) {
       await browser.close();
     }
+
+    // Reset log callback
+    setLoggerCallback(null);
 
     return undefined;
   }
@@ -584,8 +659,8 @@ async function downloadPageAssets(
     onProgress: (completed, total, result) => {
       if (callback && result.localPath) {
         const filename = path.basename(result.localPath);
-        callback(projectId, project.progress, 
-          result.success 
+        callback(projectId, project.progress,
+          result.success
             ? `Downloaded: ${filename} (${formatBytes(result.size || 0)})`
             : `Failed: ${filename}`,
           {

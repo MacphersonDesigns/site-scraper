@@ -5,6 +5,7 @@ import type { ScraperConfig, PageData, SiteReport, TechnologyInfo } from './type
 import { extractPageData } from './extractor';
 import {
   disablePageAnimations,
+  ensureContentVisible,
   downloadAssets,
   formatBytes,
   logCrawling,
@@ -194,11 +195,14 @@ export class SiteCrawler {
       // Wait for any dynamic content
       await page.waitForTimeout(500);
 
-      // Disable animations before taking screenshot
+      // Disable animations and ensure all content is visible before taking screenshot
       if (this.config.disableAnimations) {
         await disablePageAnimations(page);
-        // Small wait for animations to settle after disabling
-        await page.waitForTimeout(100);
+        // Ensure all content is visible (scroll, wait for images, etc.)
+        await ensureContentVisible(page);
+      } else {
+        // Even if animations aren't disabled, still ensure content is visible
+        await ensureContentVisible(page);
       }
 
       const loadTime = Date.now() - startTime;

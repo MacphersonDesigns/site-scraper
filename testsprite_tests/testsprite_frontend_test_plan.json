@@ -1,0 +1,429 @@
+[
+  {
+    "id": "TC001",
+    "title": "Full website crawl with internal page discovery",
+    "description": "Verify that the scraper performs a full crawl starting from the base URL, automatically discovering all internal pages up to the configured max pages limit.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Configure a new scraping project with a base URL and max pages limit (e.g., 10)."
+      },
+      {
+        "type": "action",
+        "description": "Start the scraping job via the CLI or web UI."
+      },
+      {
+        "type": "assertion",
+        "description": "Check that the scraper visits the base URL and discovers internal links."
+      },
+      {
+        "type": "assertion",
+        "description": "Verify that all discovered internal pages are crawled up to the max pages limit."
+      },
+      {
+        "type": "assertion",
+        "description": "Confirm external links are not crawled."
+      }
+    ]
+  },
+  {
+    "id": "TC002",
+    "title": "High-resolution screenshot capture with viewport configurations",
+    "description": "Validate that screenshots are captured at the configured viewport size with correct resolution and full-page or viewport-only option.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Configure a crawling project with viewport size set to 1366x768 and full-page screenshot enabled."
+      },
+      {
+        "type": "action",
+        "description": "Run the scraping project."
+      },
+      {
+        "type": "assertion",
+        "description": "Verify that screenshots exist for each crawled page."
+      },
+      {
+        "type": "assertion",
+        "description": "Validate each screenshot matches the configured viewport dimensions or full-page height as appropriate."
+      },
+      {
+        "type": "action",
+        "description": "Repeat test with viewport-only screenshot option."
+      },
+      {
+        "type": "assertion",
+        "description": "Screenshots should cover only the visible viewport area."
+      }
+    ]
+  },
+  {
+    "id": "TC003",
+    "title": "Comprehensive content extraction verification",
+    "description": "Ensure that the extractor accurately captures text, headings (H1-H6), links (internal and external), images with metadata, page structure, and meta tags from pages.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Perform a crawl on a test website with diverse content and structure."
+      },
+      {
+        "type": "assertion",
+        "description": "Extracted data includes all visible text content on each page."
+      },
+      {
+        "type": "assertion",
+        "description": "Headings from H1 to H6 are correctly identified and extracted."
+      },
+      {
+        "type": "assertion",
+        "description": "All links are extracted with correct hrefs, distinguished as internal or external."
+      },
+      {
+        "type": "assertion",
+        "description": "Images have accurate metadata including alt text, dimensions, and src URLs."
+      },
+      {
+        "type": "assertion",
+        "description": "Structural elements such as header, nav, main, and footer are detected and included."
+      },
+      {
+        "type": "assertion",
+        "description": "Page meta tags (title, description, viewport, etc.) are extracted."
+      }
+    ]
+  },
+  {
+    "id": "TC004",
+    "title": "Technology detection accuracy across frontend stacks",
+    "description": "Validate the technology detector identifies major JavaScript frameworks, libraries, CMSs, analytics, and build tools with high accuracy on tested websites.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Run scraping on target websites known to use React, Angular, Vue, Next.js, jQuery, WordPress, Google Analytics, Webpack, Redux, Font Awesome, etc."
+      },
+      {
+        "type": "assertion",
+        "description": "Verify detected technologies match the known stack components of the websites."
+      },
+      {
+        "type": "assertion",
+        "description": "Check reported versions, categories, and confidence levels are reasonable."
+      },
+      {
+        "type": "action",
+        "description": "Test detection on a website with no known technologies to confirm no false positives."
+      },
+      {
+        "type": "assertion",
+        "description": "No irrelevant or incorrect technologies are reported."
+      }
+    ]
+  },
+  {
+    "id": "TC005",
+    "title": "Web UI project creation, management, and real-time progress monitoring",
+    "description": "Confirm that users can create, update, delete, and run scraping projects through the web UI and receive real-time progress updates using SSE.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Open the web UI and create a new scraping project with valid configuration."
+      },
+      {
+        "type": "assertion",
+        "description": "New project appears in the project list with correct settings."
+      },
+      {
+        "type": "action",
+        "description": "Start the scraping job from the UI."
+      },
+      {
+        "type": "assertion",
+        "description": "Real-time progress updates are received and displayed via SSE endpoint."
+      },
+      {
+        "type": "action",
+        "description": "Modify project configurations and save changes."
+      },
+      {
+        "type": "assertion",
+        "description": "Updated configurations persist and are reflected on reload."
+      },
+      {
+        "type": "action",
+        "description": "Delete a project from the UI."
+      },
+      {
+        "type": "assertion",
+        "description": "Project is removed from storage and UI."
+      }
+    ]
+  },
+  {
+    "id": "TC006",
+    "title": "Persistence of projects across application restarts",
+    "description": "Verify that all projects are saved in persistent JSON storage and correctly loaded when the application restarts.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Create multiple scraping projects with different configurations."
+      },
+      {
+        "type": "action",
+        "description": "Restart the backend server or application."
+      },
+      {
+        "type": "assertion",
+        "description": "All previously created projects are loaded and available in the web UI or CLI project listing."
+      }
+    ]
+  },
+  {
+    "id": "TC007",
+    "title": "Generation and validity of JSON and human-readable reports",
+    "description": "Check that the system generates organized, accurate JSON reports and human-readable summaries containing crawl statistics, page data, detected technologies, and site structure.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Run a complete scraping project to completion."
+      },
+      {
+        "type": "assertion",
+        "description": "Validate that JSON report files exist and conform to documented schemas."
+      },
+      {
+        "type": "assertion",
+        "description": "Human-readable text summaries include comprehensive crawl overview, page counts, and technology detection results."
+      },
+      {
+        "type": "assertion",
+        "description": "Screenshots and extracted data paths are correctly referenced in the reports."
+      }
+    ]
+  },
+  {
+    "id": "TC008",
+    "title": "CLI direct crawling with configuration options",
+    "description": "Ensure that the CLI supports crawling with options for max pages, delays, output directories, viewport sizes, and produces outputs consistent with the web UI.",
+    "category": "functional",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Execute CLI crawl command with specified options (e.g., --max-pages=5, --delay=1000, --viewport=1280x720, --output-dir=./output)"
+      },
+      {
+        "type": "assertion",
+        "description": "Scraping completes successfully without errors."
+      },
+      {
+        "type": "assertion",
+        "description": "Output directory contains screenshots, reports, and scraped data as expected."
+      },
+      {
+        "type": "assertion",
+        "description": "Extracted content and screenshots match the specified configurations."
+      }
+    ]
+  },
+  {
+    "id": "TC009",
+    "title": "Error handling and status updates",
+    "description": "Test the system's robustness by simulating network errors, invalid URLs, and interruptions, verifying clear error logging, update of project status, and no data loss.",
+    "category": "error handling",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Start a scraping project with an invalid base URL."
+      },
+      {
+        "type": "assertion",
+        "description": "Project status updates to 'failed' with a descriptive error message."
+      },
+      {
+        "type": "action",
+        "description": "Interrupt network connectivity during an active crawl."
+      },
+      {
+        "type": "assertion",
+        "description": "System logs the error and updates progress accordingly."
+      },
+      {
+        "type": "assertion",
+        "description": "Partially scraped data remains accessible without corruption."
+      },
+      {
+        "type": "action",
+        "description": "Restart the project or system after failure."
+      },
+      {
+        "type": "assertion",
+        "description": "Previous error states are cleared or visible, and new runs can be initiated successfully."
+      }
+    ]
+  },
+  {
+    "id": "TC010",
+    "title": "URL normalization and internal link detection correctness",
+    "description": "Validate that URL normalization correctly handles trailing slashes, query parameters, and that internal links are properly identified based on hostname.",
+    "category": "functional",
+    "priority": "Medium",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Crawl a website containing URLs with trailing slashes, various query parameters, and mixed internal/external links."
+      },
+      {
+        "type": "assertion",
+        "description": "URLs are normalized consistently to avoid duplicate crawls."
+      },
+      {
+        "type": "assertion",
+        "description": "Internal links include all variations pointing to the same domain."
+      },
+      {
+        "type": "assertion",
+        "description": "External links are excluded from the crawl queue."
+      }
+    ]
+  },
+  {
+    "id": "TC011",
+    "title": "Project status lifecycle transitions",
+    "description": "Confirm correct status changes for projects through their lifecycle: idle, running, completed, failed.",
+    "category": "functional",
+    "priority": "Medium",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Create a new project; verify status is 'idle'."
+      },
+      {
+        "type": "action",
+        "description": "Start the crawling job; verify status changes to 'running'."
+      },
+      {
+        "type": "action",
+        "description": "Allow crawling to complete successfully."
+      },
+      {
+        "type": "assertion",
+        "description": "Status changes to 'completed' on successful finish."
+      },
+      {
+        "type": "action",
+        "description": "Start a new crawl and inject failure (e.g., invalid URL)."
+      },
+      {
+        "type": "assertion",
+        "description": "Status updates to 'failed' with appropriate error logged."
+      }
+    ]
+  },
+  {
+    "id": "TC012",
+    "title": "Real-time progress updates via Server-Sent Events (SSE)",
+    "description": "Verify that the backend SSE endpoint broadcasts correct progress events during a running scrape and terminates appropriately.",
+    "category": "functional",
+    "priority": "Medium",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Initiate a scraping job through the web UI."
+      },
+      {
+        "type": "action",
+        "description": "Open SSE connection to /api/events endpoint."
+      },
+      {
+        "type": "assertion",
+        "description": "Receive continuous progress events including page counts, current URL, and status updates."
+      },
+      {
+        "type": "assertion",
+        "description": "SSE connection closes or indicates completion when the job finishes or fails."
+      }
+    ]
+  },
+  {
+    "id": "TC013",
+    "title": "Handling edge case: pages with dynamic content and lazy loading",
+    "description": "Test the crawler's ability to capture content and screenshots correctly on pages with dynamically loaded content and lazy loading images.",
+    "category": "functional",
+    "priority": "Medium",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Configure crawl on a test site with dynamic content and lazy loaded images."
+      },
+      {
+        "type": "assertion",
+        "description": "Verify extractor waits appropriately and captures the fully loaded content."
+      },
+      {
+        "type": "assertion",
+        "description": "Screenshots contain all visible content including lazy loaded images."
+      }
+    ]
+  },
+  {
+    "id": "TC014",
+    "title": "Validation of configuration option delays",
+    "description": "Verify that the configured delays between page requests are respected during crawling.",
+    "category": "functional",
+    "priority": "Low",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Set a delay option (e.g., 2000ms) in the project configuration."
+      },
+      {
+        "type": "action",
+        "description": "Start scraping job and record timestamps of navigation between pages."
+      },
+      {
+        "type": "assertion",
+        "description": "Delays between requests are at least the configured delay value."
+      }
+    ]
+  },
+  {
+    "id": "TC015",
+    "title": "Edge case: empty or minimal website testing",
+    "description": "Test behavior when crawling a website with a single page and minimal content.",
+    "category": "functional",
+    "priority": "Low",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Run a crawl on a minimal website with just one page and no internal links."
+      },
+      {
+        "type": "assertion",
+        "description": "Crawl completes successfully without errors."
+      },
+      {
+        "type": "assertion",
+        "description": "Content extraction and screenshot generation complete for the single page."
+      },
+      {
+        "type": "assertion",
+        "description": "No further pages are discovered or queued."
+      }
+    ]
+  }
+]

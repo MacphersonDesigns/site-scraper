@@ -4,6 +4,7 @@ const API_BASE = '/api';
 // Store for projects
 let projects = [];
 let eventSource = null;
+let projectLogs = {}; // Store logs by project ID
 
 // Initialize the app
 document.addEventListener('DOMContentLoaded', () => {
@@ -16,20 +17,22 @@ function connectToEvents() {
   if (eventSource) {
     eventSource.close();
   }
-  
+
   eventSource = new EventSource(`${API_BASE}/events`);
-  
+
   eventSource.onmessage = (event) => {
     try {
       const data = JSON.parse(event.data);
-      if (data.projectId) {
+      if (data.type === 'log' && data.projectId) {
+        handleLogMessage(data);
+      } else if (data.projectId) {
         handleProgressUpdate(data);
       }
     } catch (e) {
       console.error('Error parsing event:', e);
     }
   };
-  
+
   eventSource.onerror = () => {
     console.warn('SSE connection lost, reconnecting...');
     setTimeout(connectToEvents, 3000);
@@ -54,6 +57,34 @@ function handleProgressUpdate(data) {
   }
 }
 
+// Handle log messages from SSE
+function handleLogMessage(data) {
+  const { projectId, level, message, timestamp } = data;
+
+  // Initialize logs array for project if needed
+  if (!projectLogs[projectId]) {
+    projectLogs[projectId] = [];
+  }
+
+  // Add log entry
+  projectLogs[projectId].push({
+    level,
+    message,
+    timestamp: timestamp || new Date().toISOString()
+  });
+
+  // Keep only last 1000 logs per project
+  if (projectLogs[projectId].length > 1000) {
+    projectLogs[projectId] = projectLogs[projectId].slice(-1000);
+  }
+
+  // Update log viewer if it's open for this project
+  const logViewer = document.getElementById('log-viewer');
+  if (logViewer && logViewer.dataset.projectId === projectId) {
+    appendLogToViewer(level, message, timestamp);
+  }
+}
+
 // Load all projects
 async function loadProjects() {
   try {
@@ -64,7 +95,7 @@ async function loadProjects() {
   } catch (error) {
     console.error('Error loading projects:', error);
     showToast('Failed to load projects', 'error');
-    document.getElementById('projects-list').innerHTML = 
+    document.getElementById('projects-list').innerHTML =
       '<div class="empty-state"><h3>Error loading projects</h3><p>Please refresh the page to try again.</p></div>';
   }
 }
@@ -72,7 +103,7 @@ async function loadProjects() {
 // Render projects list
 function renderProjects() {
   const container = document.getElementById('projects-list');
-  
+
   if (projects.length === 0) {
     container.innerHTML = `
       <div class="empty-state">
@@ -82,7 +113,7 @@ function renderProjects() {
     `;
     return;
   }
-  
+
   container.innerHTML = projects.map(project => `
     <div class="project-card">
       <div class="project-card-header">
@@ -91,17 +122,17 @@ function renderProjects() {
           ${getStatusIcon(project.status)} ${project.status}
         </span>
       </div>
-      
+
       <div class="project-card-urls">
         ${project.urls.slice(0, 2).map(url => `<div>🔗 ${escapeHtml(truncateUrl(url))}</div>`).join('')}
         ${project.urls.length > 2 ? `<div>+${project.urls.length - 2} more URLs</div>` : ''}
       </div>
-      
+
       <div class="project-card-meta">
         <span>📄 Max ${project.maxPages || 50} pages</span>
         <span>⏱️ ${project.delay || 1000}ms delay</span>
       </div>
-      
+
       ${project.status === 'running' ? `
         <div class="project-card-progress">
           <div class="progress-bar">
@@ -110,13 +141,13 @@ function renderProjects() {
           <div class="progress-text">${project.progress}% complete</div>
         </div>
       ` : ''}
-      
+
       ${project.error ? `
         <div style="color: var(--error); font-size: 0.75rem; margin-bottom: 1rem;">
           ⚠️ ${escapeHtml(project.error)}
         </div>
       ` : ''}
-      
+
       <div class="project-card-actions">
         ${project.status !== 'running' ? `
           <button class="btn btn-success btn-small" onclick="runProject('${project.id}')">
@@ -130,6 +161,11 @@ function renderProjects() {
         <button class="btn btn-secondary btn-small" onclick="showProjectDetails('${project.id}')">
           📊 Details
         </button>
+        ${project.status === 'running' && project.verbose ? `
+          <button class="btn btn-secondary btn-small" onclick="showLogViewer('${project.id}')">
+            📝 Logs
+          </button>
+        ` : ''}
         <button class="btn btn-secondary btn-small" onclick="editProject('${project.id}')">
           ✏️ Edit
         </button>
@@ -158,10 +194,19 @@ function showCreateModal() {
   document.getElementById('project-id').value = '';
   document.getElementById('project-form').reset();
   document.getElementById('project-fullpage').checked = true;
+  document.getElementById('project-disable-animations').checked = true;
+  document.getElementById('project-download-assets').checked = false;
+  document.getElementById('project-download-images').checked = true;
+  document.getElementById('project-download-css').checked = false;
+  document.getElementById('project-download-js').checked = false;
+  document.getElementById('project-asset-timeout').value = '5000';
+  document.getElementById('project-max-asset-size').value = '10';
+  document.getElementById('project-verbose').checked = false;
   document.getElementById('project-max-pages').value = '50';
   document.getElementById('project-delay').value = '1000';
   document.getElementById('project-width').value = '1920';
   document.getElementById('project-height').value = '1080';
+  document.getElementById('asset-options').style.display = 'none';
   document.getElementById('project-modal').style.display = 'flex';
 }
 
@@ -175,11 +220,65 @@ function closeDetailsModal() {
   document.getElementById('details-modal').style.display = 'none';
 }
 
+// Show log viewer
+function showLogViewer(projectId) {
+  const project = projects.find(p => p.id === projectId);
+  if (!project) return;
+
+  document.getElementById('log-title').textContent = `Logs - ${project.name}`;
+  const logViewer = document.getElementById('log-viewer');
+  logViewer.dataset.projectId = projectId;
+  logViewer.innerHTML = '';
+
+  // Load existing logs if any
+  if (projectLogs[projectId] && projectLogs[projectId].length > 0) {
+    projectLogs[projectId].forEach(log => {
+      appendLogToViewer(log.level, log.message, log.timestamp);
+    });
+  } else {
+    logViewer.textContent = 'No logs yet. Logs will appear here when the project runs with verbose logging enabled.';
+  }
+
+  // Scroll to bottom
+  logViewer.scrollTop = logViewer.scrollHeight;
+
+  document.getElementById('log-modal').style.display = 'flex';
+}
+
+// Close log modal
+function closeLogModal() {
+  document.getElementById('log-modal').style.display = 'none';
+}
+
+// Append log to viewer
+function appendLogToViewer(level, message, timestamp) {
+  const logViewer = document.getElementById('log-viewer');
+  if (!logViewer) return;
+
+  const time = timestamp ? new Date(timestamp).toLocaleTimeString() : new Date().toLocaleTimeString();
+  const colors = {
+    info: '#4fc3f7',
+    success: '#81c784',
+    warning: '#ffb74d',
+    error: '#e57373'
+  };
+
+  const logLine = document.createElement('div');
+  logLine.style.color = colors[level] || '#d4d4d4';
+  logLine.style.marginBottom = '0.25rem';
+  logLine.textContent = `[${time}] ${message}`;
+
+  logViewer.appendChild(logLine);
+
+  // Auto-scroll to bottom
+  logViewer.scrollTop = logViewer.scrollHeight;
+}
+
 // Edit project
 function editProject(id) {
   const project = projects.find(p => p.id === id);
   if (!project) return;
-  
+
   document.getElementById('modal-title').textContent = 'Edit Project';
   document.getElementById('project-id').value = project.id;
   document.getElementById('project-name').value = project.name;
@@ -189,20 +288,29 @@ function editProject(id) {
   document.getElementById('project-width').value = project.viewportWidth || 1920;
   document.getElementById('project-height').value = project.viewportHeight || 1080;
   document.getElementById('project-fullpage').checked = project.fullPageScreenshots !== false;
+  document.getElementById('project-disable-animations').checked = project.disableAnimations !== false;
+  document.getElementById('project-download-assets').checked = project.downloadAssets || false;
+  document.getElementById('project-download-images').checked = project.downloadImages !== false;
+  document.getElementById('project-download-css').checked = project.downloadCSS || false;
+  document.getElementById('project-download-js').checked = project.downloadJS || false;
+  document.getElementById('project-asset-timeout').value = project.assetTimeout || 5000;
+  document.getElementById('project-max-asset-size').value = project.maxAssetSize ? Math.round(project.maxAssetSize / (1024 * 1024)) : 10;
+  document.getElementById('project-verbose').checked = project.verbose || false;
   document.getElementById('project-schedule').value = project.schedule || '';
+  document.getElementById('asset-options').style.display = project.downloadAssets ? 'block' : 'none';
   document.getElementById('project-modal').style.display = 'flex';
 }
 
 // Handle project form submit
 async function handleProjectSubmit(event) {
   event.preventDefault();
-  
+
   const id = document.getElementById('project-id').value;
   const urls = document.getElementById('project-urls').value
     .split('\n')
     .map(url => url.trim())
     .filter(url => url.length > 0);
-  
+
   // Validate URLs
   for (const url of urls) {
     try {
@@ -212,7 +320,8 @@ async function handleProjectSubmit(event) {
       return;
     }
   }
-  
+
+  const downloadAssets = document.getElementById('project-download-assets').checked;
   const data = {
     name: document.getElementById('project-name').value.trim(),
     urls,
@@ -221,24 +330,32 @@ async function handleProjectSubmit(event) {
     viewportWidth: parseInt(document.getElementById('project-width').value) || 1920,
     viewportHeight: parseInt(document.getElementById('project-height').value) || 1080,
     fullPageScreenshots: document.getElementById('project-fullpage').checked,
+    disableAnimations: document.getElementById('project-disable-animations').checked,
+    downloadAssets: downloadAssets,
+    downloadImages: downloadAssets ? document.getElementById('project-download-images').checked : undefined,
+    downloadCSS: downloadAssets ? document.getElementById('project-download-css').checked : undefined,
+    downloadJS: downloadAssets ? document.getElementById('project-download-js').checked : undefined,
+    assetTimeout: downloadAssets ? parseInt(document.getElementById('project-asset-timeout').value) || 5000 : undefined,
+    maxAssetSize: downloadAssets ? parseInt(document.getElementById('project-max-asset-size').value) * 1024 * 1024 || 10 * 1024 * 1024 : undefined,
+    verbose: document.getElementById('project-verbose').checked,
     schedule: document.getElementById('project-schedule').value.trim() || undefined
   };
-  
+
   try {
     const method = id ? 'PUT' : 'POST';
     const url = id ? `${API_BASE}/projects/${id}` : `${API_BASE}/projects`;
-    
+
     const response = await fetch(url, {
       method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
     });
-    
+
     if (!response.ok) {
       const error = await response.json();
       throw new Error(error.error || 'Failed to save project');
     }
-    
+
     closeModal();
     showToast(id ? 'Project updated!' : 'Project created!', 'success');
     loadProjects();
@@ -252,17 +369,17 @@ async function handleProjectSubmit(event) {
 async function runProject(id) {
   const project = projects.find(p => p.id === id);
   if (!project || project.status === 'running') return;
-  
+
   try {
     const response = await fetch(`${API_BASE}/projects/${id}/run`, {
       method: 'POST'
     });
-    
+
     if (!response.ok) {
       const error = await response.json();
       throw new Error(error.error || 'Failed to start project');
     }
-    
+
     // Update local state
     project.status = 'running';
     project.progress = 0;
@@ -278,11 +395,11 @@ async function runProject(id) {
 function showProjectDetails(id) {
   const project = projects.find(p => p.id === id);
   if (!project) return;
-  
+
   document.getElementById('details-title').textContent = project.name;
-  
+
   const report = project.lastReport;
-  
+
   let html = `
     <div class="details-section">
       <h4>Project Configuration</h4>
@@ -312,6 +429,40 @@ function showProjectDetails(id) {
           <div class="details-value">${project.fullPageScreenshots !== false ? 'Yes' : 'No'}</div>
         </div>
         <div class="details-item">
+          <div class="details-label">Disable Animations</div>
+          <div class="details-value">${project.disableAnimations !== false ? 'Yes' : 'No'}</div>
+        </div>
+        <div class="details-item">
+          <div class="details-label">Download Assets</div>
+          <div class="details-value">${project.downloadAssets ? 'Yes' : 'No'}</div>
+        </div>
+        ${project.downloadAssets ? `
+        <div class="details-item">
+          <div class="details-label">Download Images</div>
+          <div class="details-value">${project.downloadImages !== false ? 'Yes' : 'No'}</div>
+        </div>
+        <div class="details-item">
+          <div class="details-label">Download CSS</div>
+          <div class="details-value">${project.downloadCSS ? 'Yes' : 'No'}</div>
+        </div>
+        <div class="details-item">
+          <div class="details-label">Download JS</div>
+          <div class="details-value">${project.downloadJS ? 'Yes' : 'No'}</div>
+        </div>
+        <div class="details-item">
+          <div class="details-label">Asset Timeout</div>
+          <div class="details-value">${project.assetTimeout || 5000}ms</div>
+        </div>
+        <div class="details-item">
+          <div class="details-label">Max Asset Size</div>
+          <div class="details-value">${project.maxAssetSize ? Math.round(project.maxAssetSize / (1024 * 1024)) : 10}MB</div>
+        </div>
+        ` : ''}
+        <div class="details-item">
+          <div class="details-label">Verbose Logging</div>
+          <div class="details-value">${project.verbose ? 'Yes' : 'No'}</div>
+        </div>
+        <div class="details-item">
           <div class="details-label">Created</div>
           <div class="details-value">${formatDate(project.createdAt)}</div>
         </div>
@@ -320,7 +471,7 @@ function showProjectDetails(id) {
           <div class="details-value">${project.lastRun ? formatDate(project.lastRun) : 'Never'}</div>
         </div>
       </div>
-      
+
       <h4>URLs to Scrape</h4>
       <div class="pages-list" style="margin-bottom: 1.5rem;">
         ${project.urls.map(url => `
@@ -330,7 +481,7 @@ function showProjectDetails(id) {
         `).join('')}
       </div>
   `;
-  
+
   if (report) {
     html += `
       <h4>Last Run Results</h4>
@@ -344,7 +495,7 @@ function showProjectDetails(id) {
           <div class="details-value">${report.duration?.toFixed(2) || 0}s</div>
         </div>
       </div>
-      
+
       ${report.technologies && report.technologies.length > 0 ? `
         <h4>Detected Technologies</h4>
         <div class="tech-tags">
@@ -353,7 +504,7 @@ function showProjectDetails(id) {
           `).join('')}
         </div>
       ` : ''}
-      
+
       ${report.pages && report.pages.length > 0 ? `
         <h4 style="margin-top: 1.5rem;">Scraped Pages</h4>
         <div class="pages-list">
@@ -374,9 +525,9 @@ function showProjectDetails(id) {
       ` : ''}
     `;
   }
-  
+
   html += '</div>';
-  
+
   document.getElementById('details-content').innerHTML = html;
   document.getElementById('details-modal').style.display = 'flex';
 }
@@ -385,12 +536,12 @@ function showProjectDetails(id) {
 function confirmDeleteProject(id) {
   const project = projects.find(p => p.id === id);
   if (!project) return;
-  
+
   if (project.status === 'running') {
     showToast('Cannot delete a running project', 'error');
     return;
   }
-  
+
   if (confirm(`Are you sure you want to delete "${project.name}"? This will also delete all scraped data.`)) {
     deleteProject(id);
   }
@@ -402,12 +553,12 @@ async function deleteProject(id) {
     const response = await fetch(`${API_BASE}/projects/${id}`, {
       method: 'DELETE'
     });
-    
+
     if (!response.ok) {
       const error = await response.json();
       throw new Error(error.error || 'Failed to delete project');
     }
-    
+
     showToast('Project deleted!', 'success');
     loadProjects();
   } catch (error) {
@@ -423,7 +574,7 @@ function showToast(message, type = 'info') {
   toast.className = `toast toast-${type}`;
   toast.textContent = message;
   container.appendChild(toast);
-  
+
   setTimeout(() => {
     toast.remove();
   }, 4000);
@@ -456,10 +607,17 @@ document.addEventListener('click', (event) => {
   }
 });
 
+// Clear logs when project completes or fails
+function clearProjectLogs(projectId) {
+  // Keep logs for a bit, but could clear them here if needed
+  // For now, we'll keep them so users can review after completion
+}
+
 // Close modals on Escape key
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
     document.getElementById('project-modal').style.display = 'none';
     document.getElementById('details-modal').style.display = 'none';
+    document.getElementById('log-modal').style.display = 'none';
   }
 });
