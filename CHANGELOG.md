@@ -8,3 +8,5 @@
   readability results.
 - Pure Flesch Reading Ease and syllable-counting functions ported from the
   Python analysis tools.
+- Structured title, meta-description, heading, keyword, image-alt, and link
+  audits that consume existing `PageData` without parsing HTML.

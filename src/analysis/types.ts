@@ -123,8 +123,8 @@ export interface AnalysisScore {
   recommendations: string[];
 }
 
-/** Complete SEO analysis for one already-scraped page. */
-export interface SeoAnalysis extends AnalysisScore {
+/** SEO facts for one already-scraped page, before scoring. */
+export interface SeoAudit {
   url: string;
   title: TitleAudit;
   metaDescription: MetadataAudit;
@@ -135,6 +135,9 @@ export interface SeoAnalysis extends AnalysisScore {
   images: ImageAltAudit;
   readability: ReadabilityMetrics;
 }
+
+/** Complete scored SEO analysis for one already-scraped page. */
+export interface SeoAnalysis extends SeoAudit, AnalysisScore {}
 
 /** A counted content word. */
 export interface WordFrequency {
