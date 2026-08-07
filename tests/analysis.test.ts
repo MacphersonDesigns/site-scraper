@@ -19,6 +19,14 @@ import {
   analyzeTextContent,
   generateInsights,
 } from '../src/analysis/content';
+import {
+  analyzeContent,
+  analyzeSeo,
+  calculateCompositeScore,
+  calculateContentScore,
+  calculateSeoScore,
+} from '../src/analysis/scoring';
+import * as Analysis from '../src/analysis';
 import type {
   ContentSummary,
   ReadabilityMetrics,
@@ -275,5 +283,77 @@ describe('analysis content audits', () => {
     expect(result.topWords[0]).toEqual({ word: 'design', count: 2 });
     expect(result.phoneNumbers).toEqual(['701-555-1212']);
     expect(result.insights[0]).toBe('📝 Compact site with 8 words');
+  });
+});
+
+describe('analysis scoring', () => {
+  it('reproduces the Python SEO point allocation', () => {
+    const page = createPage({
+      textContent: Array.from({ length: 300 }, () => 'Clear.').join(' '),
+      links: [
+        { text: 'One', href: '/one', isInternal: true },
+        { text: 'Two', href: '/two', isInternal: true },
+        { text: 'Three', href: '/three', isInternal: true },
+        { text: 'Source', href: 'https://source.example', isInternal: false },
+      ],
+    });
+    const audit = analyzeSeoAudit(page);
+
+    expect(calculateSeoScore(audit)).toEqual({
+      score: 100,
+      issues: [],
+      recommendations: [],
+    });
+  });
+
+  it('scores documented content quality thresholds', () => {
+    const summary: ContentSummary = {
+      pagesAnalyzed: 1,
+      totalWords: 350,
+      totalCharacters: 2_000,
+      averageReadability: 65,
+      averageSentenceLength: 15,
+      topWords: [],
+      phoneNumbers: [],
+      emailAddresses: [],
+      urls: [],
+      addresses: [],
+    };
+
+    expect(calculateContentScore(summary)).toEqual({
+      score: 100,
+      issues: [],
+      recommendations: [],
+    });
+  });
+
+  it('clamps inputs and calculates the equal-weight composite score', () => {
+    expect(calculateCompositeScore(110, -10)).toEqual({
+      seoScore: 100,
+      contentScore: 0,
+      compositeScore: 50,
+    });
+  });
+
+  it('returns a complete scored SEO analysis', () => {
+    const result = analyzeSeo(createPage());
+
+    expect(result.score).toBeGreaterThan(0);
+    expect(result.url).toBe('https://example.com/');
+    expect(result.issues).toContain('Content too short (9 words)');
+  });
+
+  it('returns complete scored site content analytics', () => {
+    const result = analyzeContent([createPage()]);
+
+    expect(result.pagesAnalyzed).toBe(1);
+    expect(result.score).toBeGreaterThan(0);
+    expect(result.insights).toHaveLength(2);
+  });
+
+  it('exposes the public API through the analysis barrel', () => {
+    expect(Analysis.calculateSeoScore).toBe(calculateSeoScore);
+    expect(Analysis.analyzeTextContent).toBe(analyzeTextContent);
+    expect(Analysis.calculateReadability).toBe(calculateReadability);
   });
 });

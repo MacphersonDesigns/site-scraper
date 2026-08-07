@@ -12,3 +12,5 @@
   audits that consume existing `PageData` without parsing HTML.
 - Pure text statistics, word frequency, contact extraction, site aggregation,
   and content insights ported from the Python dashboard logic.
+- Python-compatible SEO scoring, documented content scoring, equal-weight
+  composite scoring, and a public `src/analysis/index.ts` barrel.
