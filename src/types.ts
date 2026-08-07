@@ -134,6 +134,118 @@ export interface ImageInfo {
 }
 
 /**
+ * Where an asset URL came from.
+ *
+ * Ordered by trustworthiness for variant selection: a companion-plugin asset is
+ * a true filesystem original, REST gives the media-library upload, network
+ * interception sees what the browser actually fetched, and DOM discovery infers
+ * from markup.
+ */
+export type AssetSource = 'plugin' | 'rest' | 'network' | 'dom';
+
+/**
+ * Identity used to decide whether two URLs describe the same underlying asset.
+ *
+ * Split into key and scope because CMS derivatives do not always live beside
+ * their original — Elementor writes optimized copies to
+ * `/uploads/elementor/thumbs/` while the source sits under `/uploads/YYYY/MM/`.
+ * Matching on basename alone would wrongly merge same-named uploads from
+ * different months; matching on full path would never collapse those thumbs.
+ */
+export interface CanonicalIdentity {
+  /** Normalized basename, lowercased, with derivative markers removed */
+  key: string;
+  /** Directory the URL lives in, or '*' when it is a known derivative location */
+  scope: string;
+  /** Whether the URL is provably a generated derivative rather than a source */
+  isDerivative: boolean;
+}
+
+/**
+ * A candidate file that may become the stored asset for one canonical identity.
+ */
+export interface AssetCandidate {
+  /** Absolute URL */
+  url: string;
+  /** Which discovery source produced it */
+  source: AssetSource;
+  /** Known or inferred pixel width */
+  width?: number;
+  /** Known or inferred pixel height */
+  height?: number;
+  /** Byte size, when known ahead of download (e.g. from a HEAD probe) */
+  bytes?: number;
+  /** Alt text, where the source carried one */
+  alt?: string;
+  /** Pages that referenced this asset */
+  referencedBy?: string[];
+}
+
+/**
+ * A variant that was discovered but rejected in favour of a better copy.
+ * Kept so it is auditable which derivatives were passed over.
+ */
+export interface RejectedVariant {
+  url: string;
+  width?: number;
+  height?: number;
+}
+
+/**
+ * One asset as written to disk, keyed by the hash of its content.
+ */
+export interface StoredAsset {
+  /** Content hash, `sha256:<hex>` — the identity of the stored bytes */
+  id: string;
+  /** Path relative to the project directory */
+  path: string;
+  /** Filename with derivative markers removed */
+  canonicalName: string;
+  /** MIME type detected from the bytes */
+  mime: string;
+  /** Size on disk */
+  bytes: number;
+  /** Intrinsic width, read from the file header */
+  width?: number;
+  /** Intrinsic height, read from the file header */
+  height?: number;
+  /** Which source supplied the winning copy */
+  source: AssetSource;
+  /** URL the stored bytes came from */
+  originalUrl: string;
+  /**
+   * Whether this is the untouched upload. Only the companion plugin can
+   * guarantee it — REST `source_url` is capped by `big_image_size_threshold`.
+   */
+  isTrueOriginal: boolean;
+  /** Variants discovered but not stored */
+  variants: RejectedVariant[];
+  /** Best alt text found across every reference */
+  alt: string;
+  /** Pages that referenced this asset */
+  referencedBy: string[];
+}
+
+/**
+ * Index of every asset gathered for a project.
+ */
+export interface AssetManifest {
+  project: string;
+  baseUrl: string;
+  generatedAt: string;
+  /** Sources that contributed to this run */
+  sources: AssetSource[];
+  /** Aggregate counts, for reporting */
+  stats: {
+    totalAssets: number;
+    totalBytes: number;
+    duplicatesCollapsed: number;
+    originalsRecovered: number;
+  };
+  assets: StoredAsset[];
+}
+
+/**
  * An SVG defined inline in the page markup.
  *
  * These have no URL to fetch — logos and icons authored this way are invisible
