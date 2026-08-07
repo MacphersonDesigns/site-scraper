@@ -15,6 +15,7 @@ make the gathered material useful.
 
 | Doc | Purpose |
 |---|---|
+| [STATUS.md](STATUS.md) | **Current state and resume point. Read this first.** |
 | [01-findings.md](01-findings.md) | Evidence from comparing both tools' output on the same site. Read first — it justifies every decision downstream. |
 | [02-architecture.md](02-architecture.md) | Target architecture: shared core, three shells, four-source asset pipeline. |
 | [03-roadmap.md](03-roadmap.md) | Phased implementation plan with acceptance criteria. |
