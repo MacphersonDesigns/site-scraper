@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as https from 'https';
 import * as http from 'http';
-import type { AssetDownloadResult } from '../types';
+import type { AssetDownloadResult, InlineSvg } from '../types';
 
 /**
  * Default timeout for asset downloads (5 seconds)
@@ -10,9 +10,13 @@ import type { AssetDownloadResult } from '../types';
 const DEFAULT_TIMEOUT = 5000;
 
 /**
- * Default maximum asset size (10 MB)
+ * Default maximum asset size (50 MB).
+ *
+ * Raised from 10 MB: now that discovery selects the highest-resolution variant
+ * rather than whatever the browser rendered, genuine originals routinely exceed
+ * the old ceiling and were being silently rejected.
  */
-const DEFAULT_MAX_SIZE = 10 * 1024 * 1024;
+const DEFAULT_MAX_SIZE = 50 * 1024 * 1024;
 
 /**
  * Sanitize a filename by removing/replacing invalid characters
@@ -248,6 +252,48 @@ export async function downloadAssets(
   }
 
   return results;
+}
+
+/**
+ * Write inline SVGs to disk.
+ *
+ * Inline SVGs have no URL, so they bypass the download path entirely. Named
+ * from their accessible label where one exists, falling back to document order.
+ */
+export function writeInlineSvgs(svgs: InlineSvg[], destDir: string): AssetDownloadResult[] {
+  if (svgs.length === 0) return [];
+
+  if (!fs.existsSync(destDir)) {
+    fs.mkdirSync(destDir, { recursive: true });
+  }
+
+  return svgs.map((svg) => {
+    const slug =
+      svg.label
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .substring(0, 60) || `inline-${svg.index}`;
+
+    const filename = getUniqueFilename(destDir, `${slug}.svg`);
+    const localPath = path.join(destDir, filename);
+
+    try {
+      fs.writeFileSync(localPath, svg.markup, 'utf8');
+      return {
+        url: `inline-svg:${svg.index}`,
+        localPath,
+        success: true,
+        size: Buffer.byteLength(svg.markup, 'utf8'),
+      };
+    } catch (error) {
+      return {
+        url: `inline-svg:${svg.index}`,
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      };
+    }
+  });
 }
 
 /**

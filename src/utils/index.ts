@@ -5,6 +5,7 @@ export {
   sanitizeFilename,
   getUniqueFilename,
   formatBytes,
+  writeInlineSvgs,
 } from './assets';
 export {
   log,

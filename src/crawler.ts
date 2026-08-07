@@ -8,6 +8,7 @@ import {
   ensureContentVisible,
   downloadAssets,
   formatBytes,
+  writeInlineSvgs,
   logCrawling,
   logScreenshot,
   logAssetDownload,
@@ -35,7 +36,7 @@ const DEFAULT_CONFIG: Required<Omit<ScraperConfig, 'baseUrl'>> = {
   downloadCSS: false,
   downloadJS: false,
   assetTimeout: 5000,
-  maxAssetSize: 10 * 1024 * 1024,
+  maxAssetSize: 50 * 1024 * 1024,
   verbose: false,
 };
 
@@ -232,7 +233,9 @@ export class SiteCrawler {
       }
 
       // Download assets if enabled
-      if (this.config.downloadAssets && this.config.downloadImages && pageData.images.length > 0) {
+      const hasDownloadableAssets =
+        pageData.images.length > 0 || (pageData.inlineSvgs?.length ?? 0) > 0;
+      if (this.config.downloadAssets && this.config.downloadImages && hasDownloadableAssets) {
         await this.downloadPageAssets(pageData, url);
       }
 
@@ -277,15 +280,29 @@ export class SiteCrawler {
       .map(img => img.src)
       .filter(src => src && !src.startsWith('data:'));
 
-    if (imageUrls.length === 0) return;
+    const inlineSvgs = pageData.inlineSvgs ?? [];
 
-    logAssetDownload('images', imageUrls.length, this.config.verbose);
+    if (imageUrls.length === 0 && inlineSvgs.length === 0) return;
 
     // Create images directory in screenshot folder
     const imagesDir = path.join(this.config.screenshotDir, 'images');
     if (!fs.existsSync(imagesDir)) {
       fs.mkdirSync(imagesDir, { recursive: true });
     }
+
+    // Inline SVGs have no URL, so they bypass the download path entirely.
+    if (inlineSvgs.length > 0) {
+      const svgResults = writeInlineSvgs(inlineSvgs, imagesDir);
+      for (const result of svgResults) {
+        if (result.success && result.localPath) {
+          logDownloaded(path.basename(result.localPath), formatBytes(result.size || 0), this.config.verbose);
+        }
+      }
+    }
+
+    if (imageUrls.length === 0) return;
+
+    logAssetDownload('images', imageUrls.length, this.config.verbose);
 
     const results = await downloadAssets(imageUrls, imagesDir, {
       timeout: this.config.assetTimeout,

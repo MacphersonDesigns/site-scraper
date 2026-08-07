@@ -3,7 +3,13 @@ import * as path from 'path';
 import { chromium, type Browser, type Page } from 'playwright';
 import type { Project, ProjectConfig, SiteReport, PageData, TechnologyInfo, ProgressDetails } from './types';
 import { extractPageData } from './extractor';
-import { disablePageAnimations, ensureContentVisible, downloadAssets, formatBytes } from './utils';
+import {
+  disablePageAnimations,
+  ensureContentVisible,
+  downloadAssets,
+  formatBytes,
+  writeInlineSvgs,
+} from './utils';
 import { setLogCallback as setLoggerCallback, logInfo, logSuccess, logWarning, logError, logCrawling, logScreenshot, logTechnologies, logPageComplete } from './utils/logger';
 
 const SCRAPED_DATA_DIR = './scraped-data';
@@ -151,7 +157,7 @@ export function createProject(config: Omit<ProjectConfig, 'id' | 'createdAt' | '
     downloadCSS: config.downloadCSS ?? false,
     downloadJS: config.downloadJS ?? false,
     assetTimeout: config.assetTimeout ?? 5000,
-    maxAssetSize: config.maxAssetSize ?? 10 * 1024 * 1024,
+    maxAssetSize: config.maxAssetSize ?? 50 * 1024 * 1024,
     verbose: config.verbose ?? false,
     createdAt: now,
     updatedAt: now,
@@ -668,13 +674,32 @@ async function downloadPageAssets(
     .map(img => img.src)
     .filter(src => src && !src.startsWith('data:'));
 
-  if (imageUrls.length === 0) return;
+  const inlineSvgs = pageData.inlineSvgs ?? [];
+
+  if (imageUrls.length === 0 && inlineSvgs.length === 0) return;
 
   // Create images directory
   const imagesDir = path.join(pageDir, 'images');
   if (!fs.existsSync(imagesDir)) {
     fs.mkdirSync(imagesDir, { recursive: true });
   }
+
+  // Inline SVGs have no URL, so they bypass the download path entirely.
+  if (inlineSvgs.length > 0) {
+    const svgResults = writeInlineSvgs(inlineSvgs, imagesDir);
+    const written = svgResults.filter(r => r.success).length;
+    if (callback && written > 0) {
+      callback(projectId, project.progress, `Saved ${written} inline SVG(s)`, {
+        status: 'downloading_assets',
+        url,
+        action: 'downloading_assets',
+        details: `Saved ${written} inline SVG(s)`,
+        timestamp: new Date().toISOString(),
+      });
+    }
+  }
+
+  if (imageUrls.length === 0) return;
 
   if (callback) {
     callback(projectId, project.progress, `Downloading images: ${imageUrls.length} found`, {
@@ -688,7 +713,7 @@ async function downloadPageAssets(
 
   const results = await downloadAssets(imageUrls, imagesDir, {
     timeout: project.assetTimeout ?? 5000,
-    maxSize: project.maxAssetSize ?? 10 * 1024 * 1024,
+    maxSize: project.maxAssetSize ?? 50 * 1024 * 1024,
     baseUrl: url,
     onProgress: (completed, total, result) => {
       if (callback && result.localPath) {

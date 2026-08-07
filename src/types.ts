@@ -32,7 +32,7 @@ export interface ScraperConfig {
   downloadJS?: boolean;
   /** Timeout for asset downloads in milliseconds (default: 5000) */
   assetTimeout?: number;
-  /** Maximum asset size in bytes (default: 10MB) */
+  /** Maximum asset size in bytes (default: 50MB) */
   maxAssetSize?: number;
   /** Show verbose logging output */
   verbose?: boolean;
@@ -51,10 +51,70 @@ export interface LinkInfo {
 }
 
 /**
+ * How an asset was found on the page.
+ */
+export type AssetDiscoveryMethod =
+  | 'img'
+  | 'picture-source'
+  | 'lazy-attr'
+  | 'css-background'
+  | 'video-poster'
+  | 'media-source'
+  | 'inline-svg'
+  | 'favicon'
+  | 'meta-og';
+
+/**
+ * One resolution variant of an image, as advertised by the page.
+ */
+export interface ImageCandidate {
+  /** Absolute URL of this variant */
+  url: string;
+  /** Width in pixels, from a srcset `w` descriptor */
+  width?: number;
+  /** Pixel density, from a srcset `x` descriptor */
+  density?: number;
+}
+
+/**
+ * Raw image facts collected inside the browser context.
+ *
+ * Deliberately dumb: the page collects observations, and `src/assets/discovery.ts`
+ * does all interpretation, so the parsing logic stays unit testable.
+ */
+export interface RawImageRecord {
+  /** Rendered/absolute URL, where the element has one */
+  src?: string;
+  /** Raw `srcset` attribute value, unparsed */
+  srcset?: string;
+  /** Raw `srcset` values from sibling `<source>` elements in a `<picture>` */
+  sourceSrcsets?: string[];
+  /** URLs from lazy-loading attributes (`data-src`, `data-lazy-src`, …) */
+  lazyUrls?: string[];
+  /** Any other URLs associated with this element (CSS backgrounds, posters) */
+  extraUrls?: string[];
+  /** Alt text, where applicable */
+  alt?: string;
+  /** Intrinsic width of the variant the browser actually decoded */
+  naturalWidth?: number;
+  /** Intrinsic height of the variant the browser actually decoded */
+  naturalHeight?: number;
+  /** Layout width of the element, used to score density descriptors */
+  renderedWidth?: number;
+  /** How this record was found */
+  method: AssetDiscoveryMethod;
+}
+
+/**
  * Extracted image information
  */
 export interface ImageInfo {
-  /** Image src attribute */
+  /**
+   * URL of the highest-resolution variant found.
+   *
+   * This is what gets downloaded. It is not necessarily what the browser
+   * displayed — see `renderedSrc`.
+   */
   src: string;
   /** Image alt text */
   alt: string;
@@ -62,6 +122,34 @@ export interface ImageInfo {
   width?: number;
   /** Image height (if available) */
   height?: number;
+  /** Every variant discovered, when more than one was advertised */
+  candidates?: ImageCandidate[];
+  /** How this image was found */
+  discoveredBy?: AssetDiscoveryMethod;
+  /**
+   * What the browser actually rendered, when a higher-resolution variant was
+   * chosen instead. Present only when it differs from `src`.
+   */
+  renderedSrc?: string;
+}
+
+/**
+ * An SVG defined inline in the page markup.
+ *
+ * These have no URL to fetch — logos and icons authored this way are invisible
+ * to a URL-based downloader and were previously lost.
+ */
+export interface InlineSvg {
+  /** Serialized `<svg>` markup */
+  markup: string;
+  /** Accessible name or element id, used to name the output file */
+  label: string;
+  /** Rendered width in pixels */
+  width?: number;
+  /** Rendered height in pixels */
+  height?: number;
+  /** Document order, used as a filename fallback */
+  index: number;
 }
 
 /**
@@ -112,6 +200,8 @@ export interface PageData {
   links: LinkInfo[];
   /** Extracted images */
   images: ImageInfo[];
+  /** SVGs defined inline in the markup (no URL to download) */
+  inlineSvgs?: InlineSvg[];
   /** Structural elements */
   structure: StructuralElement[];
   /** Screenshot file path */
@@ -191,7 +281,7 @@ export interface ProjectConfig {
   downloadJS?: boolean;
   /** Timeout for asset downloads in milliseconds (default: 5000) */
   assetTimeout?: number;
-  /** Maximum asset size in bytes (default: 10MB) */
+  /** Maximum asset size in bytes (default: 50MB) */
   maxAssetSize?: number;
   /** Show verbose logging output */
   verbose?: boolean;
