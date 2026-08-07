@@ -15,6 +15,11 @@ const PROJECTS_FILE = './scraped-data/projects.json';
 let projectsStore: Map<string, Project> = new Map();
 
 /**
+ * Set of project IDs that have been requested to cancel
+ */
+const cancelledProjects = new Set<string>();
+
+/**
  * Callback type for progress updates with detailed info
  */
 export type ProgressCallback = (projectId: string, progress: number, status: string, details?: ProgressDetails) => void;
@@ -219,6 +224,17 @@ export function deleteProject(id: string): boolean {
 }
 
 /**
+ * Cancel a running project
+ */
+export function cancelProject(id: string): boolean {
+  const project = projectsStore.get(id);
+  if (!project || project.status !== 'running') return false;
+
+  cancelledProjects.add(id);
+  return true;
+}
+
+/**
  * Run a scraping project
  */
 export async function runProject(id: string): Promise<SiteReport | undefined> {
@@ -280,6 +296,24 @@ export async function runProject(id: string): Promise<SiteReport | undefined> {
       let pageCount = 0;
 
       while (urlsToVisit.length > 0 && (maxPages === 0 || pageCount < maxPages)) {
+        // Check for cancellation
+        if (cancelledProjects.has(id)) {
+          cancelledProjects.delete(id);
+          if (browser) {
+            await browser.close();
+            browser = null;
+          }
+          project.status = 'idle';
+          project.progress = 0;
+          projectsStore.set(id, project);
+          saveProjects();
+          if (progressCallback) {
+            progressCallback(id, 0, 'Cancelled');
+          }
+          setLoggerCallback(null);
+          return undefined;
+        }
+
         const url = urlsToVisit.shift()!;
         const normalizedUrl = normalizeUrl(url);
 
@@ -294,7 +328,7 @@ export async function runProject(id: string): Promise<SiteReport | undefined> {
           }
 
           const response = await page.goto(url, {
-            waitUntil: 'networkidle',
+            waitUntil: 'load',
             timeout: 30000,
           });
           const statusCode = response?.status() || 200;

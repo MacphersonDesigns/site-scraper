@@ -3,6 +3,7 @@ import * as http from 'http';
 import * as path from 'path';
 import * as url from 'url';
 import {
+  cancelProject,
   createProject,
   deleteProject,
   getAllProjects,
@@ -301,6 +302,24 @@ async function handleApi(
     // Start running in background
     sendJson(res, { message: 'Project started', projectId });
     runProject(projectId).catch(console.error);
+    return;
+  }
+
+  // Cancel project
+  const cancelMatch = pathname.match(/^\/api\/projects\/([^/]+)\/cancel$/);
+  if (cancelMatch && method === 'POST') {
+    const projectId = cancelMatch[1];
+    const project = getProject(projectId);
+    if (!project) {
+      sendError(res, 'Project not found', 404);
+      return;
+    }
+    if (project.status !== 'running') {
+      sendError(res, 'Project is not running');
+      return;
+    }
+    cancelProject(projectId);
+    sendJson(res, { message: 'Cancel requested', projectId });
     return;
   }
 
