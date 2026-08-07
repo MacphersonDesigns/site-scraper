@@ -227,31 +227,44 @@ export function analyzeImages(
 export function analyzeLinks(
   links: readonly PageData['links'][number][],
 ): LinkAnalysis {
-  const auditedLinks = links.map((link) => {
+  const internalLinks: LinkAnalysis['internalLinks'] = [];
+  const externalLinks: LinkAnalysis['externalLinks'] = [];
+
+  for (const link of links) {
     const anchorText = link.text.trim();
-    let domain: string | undefined;
-
-    if (!link.isInternal) {
-      try {
-        domain = new URL(link.href).hostname;
-      } catch {
-        // A malformed external URL remains useful audit evidence. PageData's
-        // isInternal flag is authoritative, so URL parsing never drops it.
-      }
-    }
-
-    return {
+    const baseAudit = {
       url: link.href,
       anchorText,
       anchorLength: anchorText.length,
       isInternal: link.isInternal,
-      ...(domain === undefined ? {} : { domain }),
     };
-  });
+
+    if (link.isInternal) {
+      internalLinks.push(baseAudit);
+      continue;
+    }
+
+    // The scraper uses isInternal=false for mailto:, tel:, javascript:, and
+    // malformed values too. Those are not external web links and the Python
+    // analyzer intentionally excluded them by requiring an HTTP URL.
+    if (!/^https?:\/\//iu.test(link.href)) {
+      continue;
+    }
+
+    try {
+      externalLinks.push({
+        ...baseAudit,
+        domain: new URL(link.href).hostname,
+      });
+    } catch {
+      // A value that begins with HTTP can still be malformed. It is omitted
+      // rather than distorting the external-link scoring threshold.
+    }
+  }
 
   return {
-    internalLinks: auditedLinks.filter((link) => link.isInternal),
-    externalLinks: auditedLinks.filter((link) => !link.isInternal),
+    internalLinks,
+    externalLinks,
   };
 }
 

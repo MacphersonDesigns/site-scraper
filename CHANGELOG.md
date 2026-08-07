@@ -14,3 +14,5 @@
   and content insights ported from the Python dashboard logic.
 - Python-compatible SEO scoring, documented content scoring, equal-weight
   composite scoring, and a public `src/analysis/index.ts` barrel.
+- Regression coverage for all ten real scraped-site fixtures and corrected
+  external-link counting that excludes non-HTTP actions.

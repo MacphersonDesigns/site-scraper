@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   calculateReadability,
@@ -181,17 +183,17 @@ describe('analysis SEO audits', () => {
     expect(result.imagesWithoutAlt).toBe(2);
   });
 
-  it('uses PageData link classification and preserves malformed links', () => {
+  it('uses PageData classification and excludes non-web link actions', () => {
     const result = analyzeLinks([
       { text: ' Local ', href: '/local', isInternal: true },
       { text: 'Docs', href: 'https://docs.example/guide', isInternal: false },
+      { text: 'Email', href: 'mailto:hello@example.com', isInternal: false },
       { text: 'Broken', href: 'not a URL', isInternal: false },
     ]);
 
     expect(result.internalLinks[0].anchorText).toBe('Local');
-    expect(result.externalLinks).toHaveLength(2);
+    expect(result.externalLinks).toHaveLength(1);
     expect(result.externalLinks[0].domain).toBe('docs.example');
-    expect(result.externalLinks[1].domain).toBeUndefined();
   });
 
   it('builds a complete unscored SEO audit from PageData', () => {
@@ -357,3 +359,51 @@ describe('analysis scoring', () => {
     expect(Analysis.calculateReadability).toBe(calculateReadability);
   });
 });
+
+const scrapedDataDirectory =
+  process.env.SCRAPED_DATA_DIR ?? path.resolve(process.cwd(), 'scraped-data');
+
+const pythonOracleBySite = {
+  'bellus-medical': { seoScore: 57.18, readability: 28.486 },
+  bellus: { seoScore: 57.18, readability: 28.486 },
+  'dakota-taxidermy': { seoScore: 45.07, readability: 40.369 },
+  ebs: { seoScore: 64.45, readability: 60.182 },
+  imagicon: { seoScore: 31.55, readability: 54.805 },
+  'indak-media': { seoScore: 44.4, readability: 42.152 },
+  'legacy-health': { seoScore: 51.81, readability: 41.325 },
+  'outlet-dock-trailer': { seoScore: 56, readability: 56.387 },
+  'paloma-tech': { seoScore: 29.5, readability: 0 },
+  'providence-house': { seoScore: 51.94, readability: 26.074 },
+} as const;
+
+describe.skipIf(!fs.existsSync(scrapedDataDirectory))(
+  'analysis Python oracle fixtures',
+  () => {
+    for (const [siteName, expected] of Object.entries(pythonOracleBySite)) {
+      it(`${siteName} stays inside the score and readability tolerances`, () => {
+        const reportPath = path.join(
+          scrapedDataDirectory,
+          siteName,
+          'report.json',
+        );
+        const report = JSON.parse(fs.readFileSync(reportPath, 'utf8')) as {
+          pages: PageData[];
+        };
+        const analyses = report.pages.map((page) => analyzeSeo(page));
+        const averageSeoScore =
+          analyses.reduce((sum, analysis) => sum + analysis.score, 0) /
+          analyses.length;
+        const averageReadability =
+          analyses.reduce(
+            (sum, analysis) => sum + analysis.readability.fleschScore,
+            0,
+          ) / analyses.length;
+
+        expect(Math.abs(averageSeoScore - expected.seoScore)).toBeLessThanOrEqual(2);
+        expect(
+          Math.abs(averageReadability - expected.readability),
+        ).toBeLessThanOrEqual(0.5);
+      });
+    }
+  },
+);
