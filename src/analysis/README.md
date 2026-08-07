@@ -11,6 +11,12 @@ Python project into typed, deterministic TypeScript.
   owns report wiring.
 - Each analysis file can be tested independently.
 
+## Public flow
+
+1. `analyzeSeoAudit(page)` builds structured per-page SEO facts.
+2. `analyzeContentAudit(pages)` aggregates text and contact facts site-wide.
+3. The scoring module adds diagnostic scores without mutating either audit.
+
 ## Verification
 
 ```bash

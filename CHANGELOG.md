@@ -10,3 +10,5 @@
   Python analysis tools.
 - Structured title, meta-description, heading, keyword, image-alt, and link
   audits that consume existing `PageData` without parsing HTML.
+- Pure text statistics, word frequency, contact extraction, site aggregation,
+  and content insights ported from the Python dashboard logic.

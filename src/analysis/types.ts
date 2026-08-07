@@ -168,8 +168,8 @@ export interface TextContentAnalysis {
   readabilityScore: number;
 }
 
-/** Site-level content analytics aggregated from scraped pages. */
-export interface ContentAnalytics extends AnalysisScore {
+/** Site-level content facts aggregated from scraped pages, before scoring. */
+export interface ContentSummary {
   pagesAnalyzed: number;
   totalWords: number;
   totalCharacters: number;
@@ -180,8 +180,15 @@ export interface ContentAnalytics extends AnalysisScore {
   emailAddresses: string[];
   urls: string[];
   addresses: AddressMatch[];
+}
+
+/** Site-level content facts and human-readable observations. */
+export interface ContentAudit extends ContentSummary {
   insights: string[];
 }
+
+/** Complete scored content analytics for scraped pages. */
+export interface ContentAnalytics extends ContentAudit, AnalysisScore {}
 
 /** The combined result of SEO and content scoring. */
 export interface CompositeAnalysisScore {

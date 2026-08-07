@@ -14,7 +14,15 @@ import {
   analyzeTitle,
   checkHeadingHierarchy,
 } from '../src/analysis/seo';
-import type { ReadabilityMetrics } from '../src/analysis/types';
+import {
+  analyzeContentAudit,
+  analyzeTextContent,
+  generateInsights,
+} from '../src/analysis/content';
+import type {
+  ContentSummary,
+  ReadabilityMetrics,
+} from '../src/analysis/types';
 import type { PageData } from '../src/types';
 
 function createPage(overrides: Partial<PageData> = {}): PageData {
@@ -187,5 +195,85 @@ describe('analysis SEO audits', () => {
     expect(result.links.internalLinks).toHaveLength(1);
     expect(result.images.imagesWithAlt).toBe(1);
     expect(result.wordCount).toBeGreaterThan(0);
+  });
+});
+
+describe('analysis content audits', () => {
+  it('extracts text statistics and common contact formats', () => {
+    const text = [
+      'Call (701) 555-1212 or email hello@example.com.',
+      'Visit https://example.com/contact.',
+      'Our office is in Minot, ND 58701.',
+    ].join('\n');
+    const result = analyzeTextContent(text);
+
+    expect(result.wordCount).toBe(15);
+    expect(result.lineCount).toBe(3);
+    expect(result.phoneNumbers).toEqual(['(701) 555-1212']);
+    expect(result.emailAddresses).toEqual(['hello@example.com']);
+    expect(result.urls).toEqual(['https://example.com/contact']);
+    expect(result.addresses[0]).toEqual({
+      city: 'Minot',
+      state: 'ND',
+      postalCode: '58701',
+      fullText: 'Minot, ND 58701',
+    });
+    expect(result.topWords[0]).toEqual({ word: 'example', count: 2 });
+  });
+
+  it('returns a stable typed empty analysis', () => {
+    expect(analyzeTextContent('')).toEqual({
+      wordCount: 0,
+      characterCount: 0,
+      lineCount: 0,
+      sentenceCount: 0,
+      averageSentenceLength: 0,
+      topWords: [],
+      phoneNumbers: [],
+      emailAddresses: [],
+      urls: [],
+      addresses: [],
+      readabilityScore: 0,
+    });
+  });
+
+  it('generates the ported volume and readability insights', () => {
+    const summary: ContentSummary = {
+      pagesAnalyzed: 12,
+      totalWords: 12_500,
+      totalCharacters: 80_000,
+      averageReadability: 82,
+      averageSentenceLength: 14,
+      topWords: [],
+      phoneNumbers: [],
+      emailAddresses: [],
+      urls: [],
+      addresses: [],
+    };
+
+    expect(generateInsights(summary)).toEqual([
+      '📚 Large content site with 12,500 total words',
+      '✅ Very readable content (score: 82)',
+      '🏢 Large website with 12 pages',
+    ]);
+  });
+
+  it('aggregates and deduplicates content facts across PageData', () => {
+    const pages = [
+      createPage({
+        textContent: 'Design matters. Call 701-555-1212.',
+      }),
+      createPage({
+        url: 'https://example.com/about',
+        textContent: 'Design helps. Call 701-555-1212.',
+      }),
+    ];
+    const result = analyzeContentAudit(pages);
+
+    expect(result.pagesAnalyzed).toBe(2);
+    expect(result.totalWords).toBe(8);
+    expect(result.topWords[0]).toEqual({ word: 'design', count: 2 });
+    expect(result.phoneNumbers).toEqual(['701-555-1212']);
+    expect(result.insights[0]).toBe('📝 Compact site with 8 words');
   });
 });
